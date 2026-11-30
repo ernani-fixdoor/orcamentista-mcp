@@ -6,7 +6,7 @@ const BASE = "https://crm.rdstation.com/api/v1";
 
 function token() {
   const t = process.env.RD_CRM_TOKEN;
-  if (!t) throw new Error("Conector sem RD_CRM_TOKEN configurado na Vercel.");
+  if (!t) throw new Error("Conector sem RD_CRM_TOKEN configurado nos segredos do Worker.");
   return t;
 }
 
