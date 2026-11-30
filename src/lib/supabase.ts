@@ -10,7 +10,7 @@ export async function rpc<T = any>(funcao: string, args: Record<string, unknown>
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
   const chave = process.env.ORC_DB_CHAVE;
-  if (!url || !key || !chave) throw new Error("Conector sem SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY / ORC_DB_CHAVE configurados na Vercel.");
+  if (!url || !key || !chave) throw new Error("Conector sem SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY / ORC_DB_CHAVE configurados no Worker.");
   const res = await fetch(`${url}/rest/v1/rpc/${funcao}`, {
     method: "POST",
     cache: "no-store",

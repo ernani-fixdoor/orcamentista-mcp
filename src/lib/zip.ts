@@ -1,6 +1,6 @@
-// Escritor mínimo de ZIP (um único arquivo, deflate), sem dependências.
-// O IncluirAnexo do Omie exige o arquivo compactado em ZIP e convertido em base64.
-import { deflateRawSync } from "node:zlib";
+// Escritor mínimo de ZIP (um único arquivo, sem compressão, método "stored"), sem dependências.
+// O IncluirAnexo do Omie exige o arquivo dentro de um ZIP e convertido em base64. Não compactamos de propósito:
+// no plano grátis da Cloudflare cada requisição tem só 10 ms de CPU, e PDF já vem comprimido por dentro.
 
 const TABELA_CRC = (() => {
   const t = new Uint32Array(256);
@@ -24,19 +24,19 @@ function dataDos(d: Date) {
   return { hora, data };
 }
 
-/** Compacta `dados` num ZIP com um único arquivo chamado `nome` (UTF-8). */
+/** Põe `dados` num ZIP (sem compressão) com um único arquivo chamado `nome` (UTF-8). */
 export function zipUmArquivo(nome: string, dados: Uint8Array, quando = new Date()): Buffer {
   const nomeBuf = Buffer.from(nome, "utf8");
-  const comprimido = deflateRawSync(dados);
+  const comprimido = dados; // método 0 (stored): o conteúdo vai como está
   const crc = crc32(dados);
   const { hora, data } = dataDos(quando);
   const FLAG_UTF8 = 0x0800;
 
   const local = Buffer.alloc(30);
   local.writeUInt32LE(0x04034b50, 0);
-  local.writeUInt16LE(20, 4); // versão necessária
+  local.writeUInt16LE(10, 4); // versão necessária (1.0 basta para stored)
   local.writeUInt16LE(FLAG_UTF8, 6);
-  local.writeUInt16LE(8, 8); // deflate
+  local.writeUInt16LE(0, 8); // stored
   local.writeUInt16LE(hora, 10);
   local.writeUInt16LE(data, 12);
   local.writeUInt32LE(crc, 14);
@@ -48,9 +48,9 @@ export function zipUmArquivo(nome: string, dados: Uint8Array, quando = new Date(
   const central = Buffer.alloc(46);
   central.writeUInt32LE(0x02014b50, 0);
   central.writeUInt16LE(20, 4); // versão que criou
-  central.writeUInt16LE(20, 6); // versão necessária
+  central.writeUInt16LE(10, 6); // versão necessária
   central.writeUInt16LE(FLAG_UTF8, 8);
-  central.writeUInt16LE(8, 10);
+  central.writeUInt16LE(0, 10); // stored
   central.writeUInt16LE(hora, 12);
   central.writeUInt16LE(data, 14);
   central.writeUInt32LE(crc, 16);

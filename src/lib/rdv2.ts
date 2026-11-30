@@ -2,14 +2,15 @@
 // Autenticação OAuth 2.0 (app "Orçamentista" no RD App Publisher):
 //  - access_token vale 2 h; refresh_token vale 14 dias sem uso e é renovado a cada uso (rolling).
 //  - Tokens ficam em orcamentista.config (chaves rd_oauth_*), lidos/gravados pelas funções orc_config_*.
-//  - Autorização inicial: abrir https://<projeto>/<MCP_CHAVE>/rd-oauth no navegador.
+//  - Autorização inicial: abrir https://<conector>/<MCP_CHAVE>/rd-oauth no navegador (ver src/rotas/rd-oauth.ts).
+//  - A renovação (refresh_token) não usa a URL de callback: enquanto o conector for usado a cada 14 dias, não precisa reautorizar.
 import { rpc } from "./supabase.ts";
 
 const API = "https://api.rd.services";
 
 function credenciais() {
   const id = process.env.RD_CLIENT_ID, secret = process.env.RD_CLIENT_SECRET;
-  if (!id || !secret) throw new Error("Conector sem RD_CLIENT_ID / RD_CLIENT_SECRET na Vercel.");
+  if (!id || !secret) throw new Error("Conector sem RD_CLIENT_ID / RD_CLIENT_SECRET nos segredos do Worker.");
   return { id, secret };
 }
 
@@ -52,7 +53,7 @@ let renovando: Promise<string> | null = null;
 /** access_token válido, renovando quando faltar menos de 5 min. */
 export async function accessToken(): Promise<string> {
   const c = await rpc<Record<string, string>>("orc_config_ler", { p_prefixo: "rd_oauth_" });
-  if (!c?.rd_oauth_refresh) throw new Error("RD v2 ainda não autorizado: abra https://orcamentista-fixdoor.vercel.app/<MCP_CHAVE>/rd-oauth e autorize a conta.");
+  if (!c?.rd_oauth_refresh) throw new Error("RD v2 ainda não autorizado: quem mantém o conector abre https://orcamentista-fixdoor.fixdoor-nexus.workers.dev/<MCP_CHAVE>/rd-oauth e autoriza a conta.");
   if (c.rd_oauth_access && Number(c.rd_oauth_expira) - Date.now() > 5 * 60_000) return c.rd_oauth_access;
   // uma renovação por vez nesta instância (o refresh_token antigo deixa de valer após o uso)
   renovando ??= (async () => {

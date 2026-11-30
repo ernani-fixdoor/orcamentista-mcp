@@ -1,18 +1,14 @@
-// Conector MCP do Orçamentista. URL: https://<projeto>.vercel.app/<MCP_CHAVE>/mcp
-import { createMcpHandler } from "mcp-handler";
+// Ferramentas do conector MCP do Orçamentista. Não mude nomes nem schemas sem necessidade:
+// o claude.ai guarda a lista de ferramentas na conexão e todos teriam que reconectar.
 import { z } from "zod";
-import * as rd from "../../../lib/rd.ts";
-import * as rdv2 from "../../../lib/rdv2.ts";
-import { anexarNoOmie } from "../../../lib/omie.ts";
-import { consultarCnpj } from "../../../lib/cnpj.ts";
-import { aplicarIcms, buscarItens, calcularPrecos } from "../../../lib/precos.ts";
-import { autenticar } from "../../../lib/acesso.ts";
-import { listarTopicos, lerInstrucao } from "../../../lib/instrucoes.ts";
-import { registrarExtras } from "../../../lib/ferramentas-extra.ts";
-import { definirStatusAprendizado, historicoDoNegocio, listarAprendizados, proporAprendizado, registrarOrcamento } from "../../../lib/aprendizado.ts";
-
-export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+import * as rd from "./lib/rd.ts";
+import * as rdv2 from "./lib/rdv2.ts";
+import { anexarNoOmie } from "./lib/omie.ts";
+import { consultarCnpj } from "./lib/cnpj.ts";
+import { aplicarIcms, buscarItens, calcularPrecos } from "./lib/precos.ts";
+import { listarTopicos, lerInstrucao } from "./lib/instrucoes.ts";
+import { registrarExtras } from "./lib/ferramentas-extra.ts";
+import { definirStatusAprendizado, historicoDoNegocio, listarAprendizados, proporAprendizado, registrarOrcamento } from "./lib/aprendizado.ts";
 
 const json = (dados: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(dados, null, 1) }] });
 const erro = (e: unknown) => ({ isError: true, content: [{ type: "text" as const, text: `Erro: ${(e as Error).message}` }] });
@@ -25,7 +21,7 @@ const cenario = {
   simples: z.boolean().optional().describe("Cliente é optante do Simples Nacional (só muda a observação, não a alíquota)"),
 };
 
-function registrar(server: any) {
+export function registrar(server: any) {
   // ---------------- Instruções da skill (texto servido pelo conector: editar no repositório vale para todos) ----------------
   server.tool("skill_instrucoes", "Devolve as instruções oficiais do Orçamentista (processo e referências). Chame SEM argumento no início de todo orçamento para receber o processo completo; depois chame com `topico` (ex.: 'omie-fixdoor', 'textos-padrao', 'molas') quando o processo mandar ler uma referência. `topico: 'indice'` lista os tópicos.",
     { topico: z.string().optional() },
@@ -196,7 +192,7 @@ function registrar(server: any) {
     }));
 
   // ---------------- Omie: anexos ----------------
-  server.tool("omie_anexar_arquivo", "Anexa um arquivo ao pedido de venda (FixDoor) ou à ordem de serviço (MaxDock) do Omie, a partir de uma URL https pública (o conector baixa, compacta em ZIP e envia). Uso principal: o PDF de cálculo da mola (botão Print da calculadora DOCO) e outros documentos do orçamento. `id` é o código interno do documento: `codigo_pedido` do pedido de venda (ex.: 5631832130, NÃO o número 5712) ou `nCodOS` da OS. Nunca usar a Fast & Safe. Precisa das variáveis OMIE_<EMPRESA>_APP_KEY e OMIE_<EMPRESA>_APP_SECRET na Vercel.",
+  server.tool("omie_anexar_arquivo", "Anexa um arquivo ao pedido de venda (FixDoor) ou à ordem de serviço (MaxDock) do Omie, a partir de uma URL https pública (o conector baixa, compacta em ZIP e envia). Uso principal: o PDF de cálculo da mola (botão Print da calculadora DOCO) e outros documentos do orçamento. `id` é o código interno do documento: `codigo_pedido` do pedido de venda (ex.: 5631832130, NÃO o número 5712) ou `nCodOS` da OS. Nunca usar a Fast & Safe. Precisa das variáveis OMIE_<EMPRESA>_APP_KEY e OMIE_<EMPRESA>_APP_SECRET nos segredos do Worker.",
     { empresa: z.enum(["fixdoor", "maxdock"]), id: z.number().int().positive().describe("codigo_pedido (FixDoor) ou nCodOS (MaxDock)"), url: z.string().url(), nome_arquivo: z.string().optional().describe("Nome legível com extensão, ex.: 'Calculo da mola - Pedido 5712 (DOCO).pdf'"), tabela: z.enum(["pedido-venda", "ordem-servico"]).optional().describe("Padrão: pedido-venda na FixDoor, ordem-servico na MaxDock") },
     seguro(({ empresa, id, url, nome_arquivo, tabela }: any) =>
       anexarNoOmie({ empresa, id, url, nome_arquivo, tabela: tabela ?? (empresa === "fixdoor" ? "pedido-venda" : "ordem-servico") })));
@@ -256,22 +252,3 @@ function registrar(server: any) {
     { rd_deal_id: z.string() },
     seguro(({ rd_deal_id }: any) => historicoDoNegocio(rd_deal_id)));
 }
-
-const handlers = new Map<string, (r: Request) => Promise<Response>>();
-
-function handler(chave: string) {
-  let h = handlers.get(chave);
-  if (!h) {
-    h = createMcpHandler(registrar, { serverInfo: { name: "orcamentista-fixdoor", version: "0.1.0" } }, { basePath: `/${chave}`, maxDuration: 60, disableSse: true });
-    handlers.set(chave, h);
-  }
-  return h;
-}
-
-async function rota(req: Request, ctx: { params: Promise<{ chave: string; transport: string }> }) {
-  const { chave } = await ctx.params;
-  if (!(await autenticar(chave))) return new Response("Not found", { status: 404 });
-  return handler(chave)(req);
-}
-
-export { rota as GET, rota as POST, rota as DELETE };

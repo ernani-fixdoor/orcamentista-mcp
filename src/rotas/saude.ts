@@ -1,21 +1,17 @@
-// Diagnóstico do conector: GET https://<projeto>.vercel.app/<MCP_CHAVE>/saude
+// Diagnóstico do conector: GET https://<conector>/<MCP_CHAVE>/saude
 // Confere Supabase (funções orc_*), RD Station (token) e consulta de CNPJ, sem expor segredos.
-import { rpc } from "../../../lib/supabase.ts";
-import { rd } from "../../../lib/rd.ts";
-import { consultarCnpj } from "../../../lib/cnpj.ts";
-import { accessToken, statusAutorizacao } from "../../../lib/rdv2.ts";
+import { rpc } from "../lib/supabase.ts";
+import { rd } from "../lib/rd.ts";
+import { consultarCnpj } from "../lib/cnpj.ts";
+import { accessToken, statusAutorizacao } from "../lib/rdv2.ts";
 
-export const dynamic = "force-dynamic";
-export const maxDuration = 30;
 
 async function teste(fn: () => Promise<unknown>) {
   try { return { ok: true, resultado: await fn() }; } catch (e) { return { ok: false, erro: (e as Error).message }; }
 }
 
-export async function GET(_req: Request, ctx: { params: Promise<{ chave: string }> }) {
-  const { chave } = await ctx.params;
-  const esperada = process.env.MCP_CHAVE;
-  if (!esperada || esperada.length < 16 || chave !== esperada) return new Response("Not found", { status: 404 });
+// Só a chave de administração (MCP_CHAVE) chega aqui: quem confere é src/worker.ts.
+export async function GET(_req: Request, chave: string) {
   const [supabase, aprendizados, rdStation, cnpj, rdV2] = await Promise.all([
     teste(async () => ({ cmv_cliente_final: await rpc("orc_cmv") })),
     teste(async () => ({ confirmados: ((await rpc<any[]>("orc_aprendizados")) ?? []).length })),

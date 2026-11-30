@@ -3,27 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Conector MCP do Orçamentista FixDoor/MaxDock: RD Station CRM, CNPJ, preços com ICMS e aprendizados.",
+  "description": "Conector MCP do Orçamentista FixDoor/MaxDock (Cloudflare Worker): RD Station CRM, CNPJ, preços com ICMS e aprendizados.",
   "scripts": {
-    "dev": "next dev -p 3300",
-    "build": "next build",
-    "start": "next start",
-    "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/*.test.ts"
+    "instrucoes": "node scripts/gerar-instrucoes.mjs",
+    "dev": "npm run instrucoes && wrangler dev",
+    "deploy": "npm run instrucoes && wrangler deploy",
+    "typecheck": "npm run instrucoes && tsc --noEmit",
+    "test": "npm run instrucoes && node --experimental-strip-types --test src/lib/*.test.ts"
   },
   "dependencies": {
+    "@cloudflare/puppeteer": "2.0.0",
     "@modelcontextprotocol/sdk": "1.26.0",
-    "@sparticuz/chromium-min": "153.0.0",
-    "mcp-handler": "1.1.0",
-    "next": "16.3.4",
-    "puppeteer-core": "25.16.0",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261115.1",
     "@types/node": "^22",
-    "@types/react": "^19",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "4.158.0"
   }
 }

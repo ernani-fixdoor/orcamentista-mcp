@@ -2,7 +2,7 @@
 // e o IncluirAnexo exige ZIP em base64 (centenas de milhares de caracteres para um PDF), então
 // o conector baixa o arquivo por URL, compacta e envia sozinho.
 //
-// Credenciais (Vercel): OMIE_FIXDOOR_APP_KEY, OMIE_FIXDOOR_APP_SECRET, OMIE_MAXDOCK_APP_KEY, OMIE_MAXDOCK_APP_SECRET.
+// Credenciais (segredos do Worker): OMIE_FIXDOOR_APP_KEY, OMIE_FIXDOOR_APP_SECRET, OMIE_MAXDOCK_APP_KEY, OMIE_MAXDOCK_APP_SECRET.
 // Nunca use a Fast & Safe neste processo.
 import { createHash } from "node:crypto";
 import { zipUmArquivo } from "./zip.ts";
@@ -48,7 +48,7 @@ function credenciais(empresa: EmpresaOmie) {
   const app_key = process.env[`OMIE_${E}_APP_KEY`];
   const app_secret = process.env[`OMIE_${E}_APP_SECRET`];
   if (!app_key || !app_secret) {
-    throw new Error(`Credenciais do Omie ${empresa} não configuradas: defina OMIE_${E}_APP_KEY e OMIE_${E}_APP_SECRET na Vercel.`);
+    throw new Error(`Credenciais do Omie ${empresa} não configuradas: defina OMIE_${E}_APP_KEY e OMIE_${E}_APP_SECRET nos segredos do Worker.`);
   }
   return { app_key, app_secret };
 }

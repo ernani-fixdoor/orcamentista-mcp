@@ -1,10 +1,13 @@
 // Autorização OAuth da API v2 do RD Station (anexos).
-// 1) Abra https://<projeto>/<MCP_CHAVE>/rd-oauth  → redireciona para o login/consentimento do RD.
-// 2) O RD volta para esta mesma URL com ?code=... → trocamos pelos tokens e gravamos no Supabase.
-// Esta URL (com a chave) é a "URL de callback" cadastrada no app do RD App Publisher.
-import { autorizar, statusAutorizacao, urlAutorizacao } from "../../../lib/rdv2.ts";
-
-export const dynamic = "force-dynamic";
+// 1) Abra https://<conector>/<MCP_CHAVE>/rd-oauth  → redireciona para o login/consentimento do RD.
+// 2) O RD volta para a "URL de callback" cadastrada no app do RD App Publisher com ?code=... → trocamos pelos tokens
+//    e gravamos no Supabase. Só é preciso repetir se o refresh_token expirar (14 dias sem uso).
+//
+// Callback travado: o RD App Publisher não deixa editar a URL de callback depois de criado o app, e a cadastrada ainda
+// aponta para a Vercel. Nesse caso, defina o segredo RD_REDIRECT_URI com a URL cadastrada, EXATAMENTE como aparece no
+// App Publisher. O RD vai voltar para essa URL antiga (que não abre mais): copie o valor de "code" da barra de endereço
+// e abra https://<conector>/<MCP_CHAVE>/rd-oauth?code=<código> em até alguns minutos (o código expira rápido).
+import { autorizar, statusAutorizacao, urlAutorizacao } from "../lib/rdv2.ts";
 
 const pagina = (titulo: string, texto: string, status = 200) =>
   new Response(
@@ -13,14 +16,11 @@ const pagina = (titulo: string, texto: string, status = 200) =>
     { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
   );
 
-export async function GET(req: Request, ctx: { params: Promise<{ chave: string }> }) {
-  const { chave } = await ctx.params;
-  const esperada = process.env.MCP_CHAVE;
-  if (!esperada || esperada.length < 16 || chave !== esperada) return new Response("Not found", { status: 404 });
-
+// Só a chave de administração (MCP_CHAVE) chega aqui: quem confere é src/worker.ts.
+export async function GET(req: Request, chave: string) {
   const url = new URL(req.url);
-  const host = req.headers.get("x-forwarded-host") ?? url.host;
-  const redirectUri = `https://${host}/${chave}/rd-oauth`;
+  // O redirect_uri precisa ser idêntico ao cadastrado no app do RD, tanto no pedido de autorização quanto na troca do código.
+  const redirectUri = process.env.RD_REDIRECT_URI || `https://${url.host}/${chave}/rd-oauth`;
 
   const erro = url.searchParams.get("error");
   if (erro) return pagina("Autorização não concluída", `O RD Station respondeu: ${erro.replace(/[<>&"]/g, "")}.`, 400);

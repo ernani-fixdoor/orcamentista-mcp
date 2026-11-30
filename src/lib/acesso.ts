@@ -1,5 +1,5 @@
 // Acesso ao conector por chave de pessoa.
-// - MCP_CHAVE (variável da Vercel) continua valendo como chave de administração (também libera /saude, /mola e /rd-oauth).
+// - MCP_CHAVE (segredo do Worker) continua valendo como chave de administração (também libera /saude, /mola e /rd-oauth).
 // - Chaves por pessoa ficam em orcamentista.chaves_acesso (só o hash SHA-256). Revogar = ativo=false, sem deploy.
 //   Validação em public.orc_acesso_validar; resultado em cache por 60 s nesta instância.
 import { createHash, timingSafeEqual } from "node:crypto";
