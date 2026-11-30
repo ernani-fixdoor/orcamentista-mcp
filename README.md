@@ -40,10 +40,11 @@ e atualize o segredo `ORC_DB_CHAVE` do Worker.
 
 ```bash
 npm install
-npm test          # regras de ICMS
-npm run build
-cp .env.example .env.local   # preencha
-npm run dev
+npm test          # regras de ICMS, molas, RD, ZIP
+npm run typecheck
+cp .env.example .dev.vars    # preencha (segredos locais do wrangler dev)
+npm run dev       # http://localhost:8787/<chave>/mcp
+npm run deploy    # publica na conta FixDoor da Cloudflare (precisa de CLOUDFLARE_API_TOKEN)
 ```
 
 ## Ferramentas
