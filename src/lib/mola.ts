@@ -1,6 +1,6 @@
 // Molas de torção para portas seccionais.
 // - Cálculo da mola: calculadora oficial da DOCO (https://doco-international.com/en/support/spring_calculator),
-//   que roda no navegador (app GWT em /verenwebapp/VerenWebApp.html). Abrimos a página num Chromium sem tela,
+//   que roda no navegador (app GWT em /verenwebapp/VerenWebApp.html). Abrimos a página no navegador da Cloudflare (Browser Rendering),
 //   preenchemos os campos e lemos as opções que ela devolve.
 // - Peso da mola (aço, 7,85 g/cm³): massa = densidade × (π·d²/4) × π·(DI + d) × (comprimento / d).
 //   Confere com a DOCO (ex.: DI 95,25 · fio 8,5 · 1439 mm = 24,58 kg).
@@ -86,12 +86,12 @@ export function urlPdfCalculo(e: EntradaDoco, molas: MolaCalculada[], tamborComp
 }
 
 async function abrirNavegador() {
-  const puppeteer = (await import("puppeteer-core")).default;
-  if (process.env.CHROMIUM_PATH) return puppeteer.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true, args: ["--no-sandbox"] });
-  // Vercel: versão "min" baixa o pacote do Chromium na 1ª execução (fica em /tmp enquanto a função estiver quente)
-  const chromium = (await import("@sparticuz/chromium-min")).default;
-  const pacote = process.env.CHROMIUM_PACK_URL ?? "https://github.com/Sparticuz/chromium/releases/download/v153.0.0/chromium-v153.0.0-pack.x64.tar";
-  return puppeteer.launch({ executablePath: await chromium.executablePath(pacote), args: chromium.args, headless: true });
+  // Cloudflare Browser Rendering (binding BROWSER no wrangler.jsonc). Import dinâmico: os testes rodam em Node, sem Worker.
+  const { env } = await import("cloudflare:workers");
+  const puppeteer = (await import("@cloudflare/puppeteer")).default;
+  const binding = (env as any).BROWSER;
+  if (!binding) throw new Error("Navegador indisponível: falta o binding BROWSER (Browser Rendering) no Worker.");
+  return puppeteer.launch(binding);
 }
 
 /** Roda a calculadora da DOCO e devolve as opções de mola (cada opção = conjunto de molas). */

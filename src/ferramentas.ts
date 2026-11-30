@@ -1,18 +1,14 @@
-// Conector MCP do Orçamentista. URL: https://<projeto>.vercel.app/<MCP_CHAVE>/mcp
-import { createMcpHandler } from "mcp-handler";
+// Ferramentas do conector MCP do Orçamentista. Não mude nomes nem schemas sem necessidade:
+// o claude.ai guarda a lista de ferramentas na conexão e todos teriam que reconectar.
 import { z } from "zod";
-import * as rd from "../../../lib/rd.ts";
-import * as rdv2 from "../../../lib/rdv2.ts";
-import { anexarNoOmie } from "../../../lib/omie.ts";
-import { consultarCnpj } from "../../../lib/cnpj.ts";
-import { aplicarIcms, buscarItens, calcularPrecos } from "../../../lib/precos.ts";
-import { autenticar } from "../../../lib/acesso.ts";
-import { listarTopicos, lerInstrucao } from "../../../lib/instrucoes.ts";
-import { registrarExtras } from "../../../lib/ferramentas-extra.ts";
-import { definirStatusAprendizado, historicoDoNegocio, listarAprendizados, proporAprendizado, registrarOrcamento } from "../../../lib/aprendizado.ts";
-
-export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+import * as rd from "./lib/rd.ts";
+import * as rdv2 from "./lib/rdv2.ts";
+import { anexarNoOmie } from "./lib/omie.ts";
+import { consultarCnpj } from "./lib/cnpj.ts";
+import { aplicarIcms, buscarItens, calcularPrecos } from "./lib/precos.ts";
+import { listarTopicos, lerInstrucao } from "./lib/instrucoes.ts";
+import { registrarExtras } from "./lib/ferramentas-extra.ts";
+import { definirStatusAprendizado, historicoDoNegocio, listarAprendizados, proporAprendizado, registrarOrcamento } from "./lib/aprendizado.ts";
 
 const json = (dados: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(dados, null, 1) }] });
 const erro = (e: unknown) => ({ isError: true, content: [{ type: "text" as const, text: `Erro: ${(e as Error).message}` }] });
@@ -25,7 +21,7 @@ const cenario = {
   simples: z.boolean().optional().describe("Cliente é optante do Simples Nacional (só muda a observação, não a alíquota)"),
 };
 
-function registrar(server: any) {
+export function registrar(server: any) {
   // ---------------- Instruções da skill (texto servido pelo conector: editar no repositório vale para todos) ----------------
   server.tool("skill_instrucoes", "Devolve as instruções oficiais do Orçamentista (processo e referências). Chame SEM argumento no início de todo orçamento para receber o processo completo; depois chame com `topico` (ex.: 'omie-fixdoor', 'textos-padrao', 'molas') quando o processo mandar ler uma referência. `topico: 'indice'` lista os tópicos.",
     { topico: z.string().optional() },
@@ -256,22 +252,3 @@ function registrar(server: any) {
     { rd_deal_id: z.string() },
     seguro(({ rd_deal_id }: any) => historicoDoNegocio(rd_deal_id)));
 }
-
-const handlers = new Map<string, (r: Request) => Promise<Response>>();
-
-function handler(chave: string) {
-  let h = handlers.get(chave);
-  if (!h) {
-    h = createMcpHandler(registrar, { serverInfo: { name: "orcamentista-fixdoor", version: "0.1.0" } }, { basePath: `/${chave}`, maxDuration: 60, disableSse: true });
-    handlers.set(chave, h);
-  }
-  return h;
-}
-
-async function rota(req: Request, ctx: { params: Promise<{ chave: string; transport: string }> }) {
-  const { chave } = await ctx.params;
-  if (!(await autenticar(chave))) return new Response("Not found", { status: 404 });
-  return handler(chave)(req);
-}
-
-export { rota as GET, rota as POST, rota as DELETE };

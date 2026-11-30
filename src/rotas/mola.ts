@@ -1,13 +1,9 @@
 // Diagnóstico da calculadora de molas: GET /<MCP_CHAVE>/mola?largura=3200&altura=4500&peso=230&painel=40
-import { calcularMolaDoco } from "../../../lib/mola.ts";
+import { calcularMolaDoco } from "../lib/mola.ts";
 
-export const dynamic = "force-dynamic";
-export const maxDuration = 60;
 
-export async function GET(req: Request, ctx: { params: Promise<{ chave: string }> }) {
-  const { chave } = await ctx.params;
-  const esperada = process.env.MCP_CHAVE;
-  if (!esperada || esperada.length < 16 || chave !== esperada) return new Response("Not found", { status: 404 });
+// Só a chave de administração (MCP_CHAVE) chega aqui: quem confere é src/worker.ts.
+export async function GET(req: Request, chave: string) {
   const q = new URL(req.url).searchParams;
   const n = (k: string, d?: number) => (q.get(k) ? Number(q.get(k)) : d);
   const inicio = Date.now();

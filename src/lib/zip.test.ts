@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { crc32 as crcZlib, inflateRawSync } from "node:zlib";
+import { crc32 as crcZlib } from "node:zlib";
 import { crc32, zipUmArquivo } from "./zip.ts";
 import { extensao, nomeSeguro, urlPublica } from "./omie.ts";
 
@@ -28,7 +28,9 @@ test("zip tem estrutura válida e o conteúdo volta igual", () => {
   const tamComp = zip.readUInt32LE(18);
   const tamOrig = zip.readUInt32LE(22);
   assert.equal(tamOrig, dados.length);
-  const volta = inflateRawSync(zip.subarray(30 + tamNome, 30 + tamNome + tamComp));
+  assert.equal(zip.readUInt16LE(8), 0, "método stored");
+  assert.equal(tamComp, tamOrig, "sem compressão");
+  const volta = zip.subarray(30 + tamNome, 30 + tamNome + tamComp);
   assert.deepEqual(volta, dados);
   assert.equal(crcZlib(volta), crc);
   // o diretório central repete os mesmos números

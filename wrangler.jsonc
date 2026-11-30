@@ -1,0 +1,17 @@
+// Cloudflare Worker do Orçamentista. Publicar: npm run deploy (gera os textos de instrucoes/ e roda wrangler deploy).
+// Segredos (wrangler secret put NOME ou painel da Cloudflare): MCP_CHAVE, RD_CRM_TOKEN, RD_CLIENT_ID, RD_CLIENT_SECRET,
+// SUPABASE_PUBLISHABLE_KEY, ORC_DB_CHAVE, OMIE_FIXDOOR_APP_KEY/SECRET, OMIE_MAXDOCK_APP_KEY/SECRET (lista em .env.example).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "orcamentista-fixdoor",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  // Buffer, node:crypto, node:zlib e process.env (preenchido com as variáveis e os segredos do Worker)
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "SUPABASE_URL": "https://emoptjbvfcnaeeeeuxbq.supabase.co"
+  },
+  // Navegador da calculadora de molas (calcular_mola)
+  "browser": { "binding": "BROWSER" },
+  "observability": { "enabled": true }
+}
