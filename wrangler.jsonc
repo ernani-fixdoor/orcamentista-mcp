@@ -4,6 +4,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "orcamentista-fixdoor",
+  "account_id": "4ce05f0108a7b00bdffb8e0d1a779972", // conta FixDoor
+  "workers_dev": true,
   "main": "src/worker.ts",
   "compatibility_date": "2026-11-01",
   // Buffer, node:crypto, node:zlib e process.env (preenchido com as variáveis e os segredos do Worker)

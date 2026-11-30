@@ -17,7 +17,7 @@ O princípio é: **você prepara e sugere, a pessoa decide.** Nada é gravado no
 
   Antes de uma operação nova, use `omie_descrever_operacao`.
 - Se faltar um dos conectores, avise e pare. Não invente dados nem preços.
-- Se `rd_listar_arquivos` ou `rd_anexar_arquivo` derem 404 em tudo, rode `rd_v2_diagnostico`: se até a lista de negócios falha, o OAuth da API v2 está ligado à conta errada do RD. Quem mantém o conector reautoriza em `https://orcamentista-fixdoor.vercel.app/<MCP_CHAVE>/rd-oauth`, logado na conta da FixDoor.
+- Se `rd_listar_arquivos` ou `rd_anexar_arquivo` derem 404 em tudo, rode `rd_v2_diagnostico`: se até a lista de negócios falha, o OAuth da API v2 está ligado à conta errada do RD. Quem mantém o conector reautoriza em `https://orcamentista-fixdoor.fixdoor-nexus.workers.dev/<MCP_CHAVE>/rd-oauth`, logado na conta da FixDoor.
 
 ## Referências (leia quando chegar a hora)
 
