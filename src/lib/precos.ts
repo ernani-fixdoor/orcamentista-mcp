@@ -36,6 +36,23 @@ export async function acrescimoImportados(): Promise<number> {
   return v;
 }
 
+/**
+ * Preço líquido do cliente final calculado pelo próprio Nexus (public.orc_preco_nexus → nexus.preco_liquido), que aplica TODAS as
+ * condições comerciais ativas e vigentes (importados, reforma tributária e quaisquer outras). Se a função não existir ou falhar,
+ * devolve mapa vazio e o cálculo cai na fórmula antiga (custo × peso ÷ CMV, com o acréscimo de importados).
+ */
+export async function precosNexus(ids: number[]): Promise<Map<number, number>> {
+  const mapa = new Map<number, number>();
+  if (!ids.length) return mapa;
+  try {
+    const rows = await rpc<{ id: number; preco_liquido: number | null }[]>("orc_preco_nexus", { p_ids: ids });
+    for (const r of rows ?? []) if (r.preco_liquido != null) mapa.set(Number(r.id), Number(r.preco_liquido));
+  } catch {
+    /* sem o preço do Nexus: usa a fórmula antiga */
+  }
+  return mapa;
+}
+
 /** Alertas que a skill deve mostrar e confirmar com a pessoa antes de usar o item. */
 export function alertasDoItem(p: ItemTabela): string[] {
   const a: string[] = [];
@@ -51,7 +68,7 @@ export async function buscarItens(o: { texto?: string; codigo?: string; ids?: nu
     p_texto: o.texto || null, p_codigo: o.codigo || null, p_grupo: o.grupo || null,
     p_ids: o.ids?.length ? o.ids.map(Number) : null, p_limite: o.limite ?? 20,
   });
-  const [cmv, acrescimo] = await Promise.all([cmvFinal(), acrescimoImportados()]);
+  const [cmv, acrescimo, nexus] = await Promise.all([cmvFinal(), acrescimoImportados(), precosNexus(rows.map((r) => Number(r.id)))]);
   return {
     cmv_cliente_final: cmv,
     acrescimo_importados: acrescimo,
@@ -61,8 +78,9 @@ export async function buscarItens(o: { texto?: string; codigo?: string; ids?: nu
         ...p,
         origem_descricao: p.origem != null ? ORIGENS[p.origem] ?? p.origem : null,
         importado,
-        // importados já saem com o acréscimo; sem origem, o preço é o de nacional (veja o alerta)
-        preco_liquido_sem_icms: precoLiquido(p.custo, p.peso, cmv, importado ? acrescimo : 0),
+        // preço do Nexus (todas as condições ativas); sem ele, fórmula antiga. Sem origem, o preço é o de nacional (veja o alerta)
+        preco_liquido_sem_icms: nexus.get(p.id) ?? precoLiquido(p.custo, p.peso, cmv, importado ? acrescimo : 0),
+        preco_fonte: nexus.has(p.id) ? "nexus" : "formula",
         acrescimo_aplicado: importado ? acrescimo : 0,
         alertas: alertasDoItem(p),
       };
@@ -95,9 +113,15 @@ export async function calcularPrecos(cenario: Cenario, itens: PedidoItem[]) {
     const importado = i.importado ?? (p.origem == null ? false : origemImportada(p.origem));
     const calc = calcular(cenario, importado);
     const acrescimoItem = importado ? acrescimo : 0;
-    const liquido = precoLiquido(p.custo, p.peso, cmv, acrescimoItem);
+    // O preço do Nexus vale quando o item é tratado como a origem dele manda; se a pessoa forçou outro tratamento
+    // (importado informado diferente da origem), usa a fórmula antiga e avisa.
+    const importadoPelaOrigem = p.origem == null ? false : origemImportada(p.origem);
+    const nx = (await precosNexus([p.id])).get(p.id);
+    const usaNexus = nx != null && importado === importadoPelaOrigem;
+    const liquido = usaNexus ? (nx as number) : precoLiquido(p.custo, p.peso, cmv, acrescimoItem);
     const unit = comIcms(liquido, calc.aliqFixDoor);
     const alertas = alertasDoItem(p);
+    if (!usaNexus) alertas.push("Preço calculado pela fórmula antiga (sem as condições comerciais do Nexus): o Nexus não devolveu preço ou o tratamento importado/nacional foi forçado. Confira.");
     if (i.importado == null && p.origem == null) {
       const alt = comIcms(precoLiquido(p.custo, p.peso, cmv, acrescimo), calcular(cenario, true).aliqFixDoor);
       alertas.push(`Calculado como NACIONAL. Se for importado, o unitário seria ${alt}.`);
@@ -105,7 +129,7 @@ export async function calcularPrecos(cenario: Cenario, itens: PedidoItem[]) {
     linhas.push({
       id: p.id, codigo: p.codigo, codigo_produto_omie: p.codigo_produto_omie, descricao: p.descricao, unidade: p.unidade,
       quantidade: i.quantidade, origem: p.origem, importado,
-      preco_liquido_sem_icms: liquido, acrescimo_aplicado: acrescimoItem, aliquota_icms_embutida: calc.aliqFixDoor, aliquota_icms_nf: calc.aliqNF,
+      preco_liquido_sem_icms: liquido, preco_fonte: usaNexus ? "nexus" : "formula", acrescimo_aplicado: acrescimoItem, aliquota_icms_embutida: calc.aliqFixDoor, aliquota_icms_nf: calc.aliqNF,
       difal: calc.difal, difal_por: calc.difalPor,
       valor_unitario: unit, valor_total: unit == null ? null : Math.round(unit * i.quantidade * 100) / 100,
       alertas,
