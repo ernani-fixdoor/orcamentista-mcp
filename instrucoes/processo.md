@@ -96,6 +96,7 @@ Regras de mão de obra (campo do card):
 Monte a lista de itens:
 - Use `tabela_buscar_itens` para achar cada item pelo nome ou código e mostre as opções quando houver dúvida (nacional x importado, medidas, kit).
 - Rode `calcular_precos` com UF, contribuinte e destinação do card.
+- **Preço fixo** (alerta "PREÇO FIXO", `preco_fonte: "fixo"`): o item tem no Nexus um preço final que **já inclui o ICMS** e vale em qualquer UF, contribuinte ou destinação. O `valor_unitario` de `calcular_precos` já é esse valor: não peça outro e não use `aplicar_icms` nele. Em `tabela_buscar_itens` ele vem em `preco_fixo_com_icms` (o líquido só sai com o cenário).
 - **Mostre todos os alertas** que vierem dos itens e confirme com a pessoa, um a um:
   - sem código Omie;
   - marcado para revisar;

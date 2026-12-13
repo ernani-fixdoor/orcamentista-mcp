@@ -1,5 +1,5 @@
 // Tabela de preços FixDoor (Supabase, public.precos_*) + cálculo de ICMS. Por enquanto só CLIENTE FINAL.
-import { calcular, comIcms, descreverCenario, origemImportada, ORIGENS, precoLiquido, type Cenario } from "./icms.ts";
+import { calcular, comIcms, descreverCenario, liquidoDoFixo, origemImportada, ORIGENS, precoLiquido, type Cenario } from "./icms.ts";
 import { numOuNull, rpc } from "./supabase.ts";
 
 export interface ItemTabela {
@@ -36,29 +36,40 @@ export async function acrescimoImportados(): Promise<number> {
   return v;
 }
 
+/** Preço do item pelo Nexus: líquido do cliente final (fórmula com as condições) e, se o item tiver, o preço fixo COM ICMS. */
+export interface PrecoNexus { liquido: number | null; fixo: number | null }
+
 /**
  * Preço líquido do cliente final calculado pelo próprio Nexus (public.orc_preco_nexus → nexus.preco_liquido), que aplica TODAS as
- * condições comerciais ativas e vigentes (importados, reforma tributária e quaisquer outras). Se a função não existir ou falhar,
- * devolve mapa vazio e o cálculo cai na fórmula antiga (custo × peso ÷ CMV, com o acréscimo de importados).
+ * condições comerciais ativas e vigentes (importados, reforma tributária e quaisquer outras), e o preço fixo do item, quando houver
+ * (decisão de 12/12/2026: o fixo JÁ INCLUI o ICMS, é o preço final em qualquer cenário; o líquido sai dele pela alíquota).
+ * Se a função não existir ou falhar, devolve mapa vazio e o cálculo cai na fórmula antiga (custo × peso ÷ CMV, com o acréscimo de importados).
  */
-export async function precosNexus(ids: number[]): Promise<Map<number, number>> {
-  const mapa = new Map<number, number>();
+export async function precosNexus(ids: number[]): Promise<Map<number, PrecoNexus>> {
+  const mapa = new Map<number, PrecoNexus>();
   if (!ids.length) return mapa;
   try {
-    const rows = await rpc<{ id: number; preco_liquido: number | null }[]>("orc_preco_nexus", { p_ids: ids });
-    for (const r of rows ?? []) if (r.preco_liquido != null) mapa.set(Number(r.id), Number(r.preco_liquido));
+    const rows = await rpc<{ id: number; preco_liquido: number | null; preco_fixo?: number | null }[]>("orc_preco_nexus", { p_ids: ids });
+    for (const r of rows ?? []) {
+      const liquido = numOuNull(r.preco_liquido), fixo = numOuNull(r.preco_fixo);
+      if (liquido != null || fixo != null) mapa.set(Number(r.id), { liquido, fixo });
+    }
   } catch {
     /* sem o preço do Nexus: usa a fórmula antiga */
   }
   return mapa;
 }
 
+/** Alerta do item com preço fixo (o vendedor precisa saber que o valor com ICMS não muda com o cenário). */
+const alertaFixo = (fixo: number) =>
+  `PREÇO FIXO no Nexus: R$ ${fixo.toFixed(2).replace(".", ",")} COM ICMS, igual em qualquer UF, contribuinte ou destinação. Use calcular_precos: o unitário com ICMS é o fixo e o líquido sai dele pela alíquota. Não aplique ICMS sobre o fixo.`;
+
 /** Alertas que a skill deve mostrar e confirmar com a pessoa antes de usar o item. */
-export function alertasDoItem(p: ItemTabela): string[] {
+export function alertasDoItem(p: ItemTabela, fixo = false): string[] {
   const a: string[] = [];
   if (p.codigo_produto_omie == null) a.push("SEM código do produto no Omie: não dá para lançar no orçamento sem identificar/cadastrar o produto.");
   if (p.revisar) a.push(`Item marcado para REVISAR na tabela${p.notas_revisao ? `: ${p.notas_revisao}` : ""}. Confirme o preço.`);
-  if (p.custo == null || p.peso == null) a.push("Sem custo ou peso: preço não calculável pela tabela. Peça o valor.");
+  if ((p.custo == null || p.peso == null) && !fixo) a.push("Sem custo ou peso: preço não calculável pela tabela. Peça o valor.");
   if (p.origem == null) a.push("Origem da mercadoria desconhecida (nacional x importado). Confira no cadastro do produto no Omie; o ICMS pode ser 4% se importado.");
   return a;
 }
@@ -74,13 +85,22 @@ export async function buscarItens(o: { texto?: string; codigo?: string; ids?: nu
     acrescimo_importados: acrescimo,
     itens: rows.map(normalizar).map((p) => {
       const importado = p.origem == null ? null : origemImportada(p.origem);
+      const nx = nexus.get(p.id);
+      if (nx?.fixo != null) {
+        // Preço fixo: o líquido depende da alíquota do cliente, então só sai em calcular_precos.
+        return {
+          ...p, origem_descricao: p.origem != null ? ORIGENS[p.origem] ?? p.origem : null, importado,
+          preco_liquido_sem_icms: null, preco_fixo_com_icms: nx.fixo, preco_fonte: "fixo", acrescimo_aplicado: 0,
+          alertas: [alertaFixo(nx.fixo), ...alertasDoItem(p, true)],
+        };
+      }
       return {
         ...p,
         origem_descricao: p.origem != null ? ORIGENS[p.origem] ?? p.origem : null,
         importado,
         // preço do Nexus (todas as condições ativas); sem ele, fórmula antiga. Sem origem, o preço é o de nacional (veja o alerta)
-        preco_liquido_sem_icms: nexus.get(p.id) ?? precoLiquido(p.custo, p.peso, cmv, importado ? acrescimo : 0),
-        preco_fonte: nexus.has(p.id) ? "nexus" : "formula",
+        preco_liquido_sem_icms: nx?.liquido ?? precoLiquido(p.custo, p.peso, cmv, importado ? acrescimo : 0),
+        preco_fonte: nx?.liquido != null ? "nexus" : "formula",
         acrescimo_aplicado: importado ? acrescimo : 0,
         alertas: alertasDoItem(p),
       };
@@ -116,7 +136,21 @@ export async function calcularPrecos(cenario: Cenario, itens: PedidoItem[]) {
     // O preço do Nexus vale quando o item é tratado como a origem dele manda; se a pessoa forçou outro tratamento
     // (importado informado diferente da origem), usa a fórmula antiga e avisa.
     const importadoPelaOrigem = p.origem == null ? false : origemImportada(p.origem);
-    const nx = (await precosNexus([p.id])).get(p.id);
+    const nxItem = (await precosNexus([p.id])).get(p.id);
+    // Preço fixo (com ICMS): vale em qualquer cenário; o líquido sai dele pela alíquota que a FixDoor embute.
+    if (nxItem?.fixo != null) {
+      const unitFixo = nxItem.fixo;
+      linhas.push({
+        id: p.id, codigo: p.codigo, codigo_produto_omie: p.codigo_produto_omie, descricao: p.descricao, unidade: p.unidade,
+        quantidade: i.quantidade, origem: p.origem, importado,
+        preco_liquido_sem_icms: liquidoDoFixo(unitFixo, calc.aliqFixDoor), preco_fixo_com_icms: unitFixo, preco_fonte: "fixo", acrescimo_aplicado: 0,
+        aliquota_icms_embutida: calc.aliqFixDoor, aliquota_icms_nf: calc.aliqNF, difal: calc.difal, difal_por: calc.difalPor,
+        valor_unitario: unitFixo, valor_total: Math.round(unitFixo * i.quantidade * 100) / 100,
+        alertas: [alertaFixo(unitFixo), ...alertasDoItem(p, true)],
+      });
+      continue;
+    }
+    const nx = nxItem?.liquido ?? null;
     const usaNexus = nx != null && importado === importadoPelaOrigem;
     const liquido = usaNexus ? (nx as number) : precoLiquido(p.custo, p.peso, cmv, acrescimoItem);
     const unit = comIcms(liquido, calc.aliqFixDoor);
