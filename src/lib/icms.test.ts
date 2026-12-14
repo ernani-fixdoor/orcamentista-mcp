@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calcular, comIcms, precoLiquido } from "./icms.ts";
+import { calcular, comIcms, liquidoDoFixo, precoLiquido } from "./icms.ts";
 
 test("preço líquido = custo × peso ÷ CMV (confere com preco_referencia da tabela)", () => {
   assert.equal(precoLiquido(1.8, 4, 0.35), 20.57);
@@ -70,4 +70,12 @@ test("peso da mola confere com a calculadora DOCO", () => {
   assert.equal(pesoMola(95.25, 8.5, 1439), 24.58);
   assert.equal(pesoMola(133, 9, 1295), 32.06);
   assert.equal(pesoMola(152.4, 9, 1117), 31.43);
+});
+
+test("preço fixo (já com ICMS): o líquido sai dele pela alíquota e volta ao fixo com o ICMS", () => {
+  assert.equal(liquidoDoFixo(950, 12), 836);
+  assert.equal(liquidoDoFixo(950, 19.5), 764.75);
+  assert.equal(liquidoDoFixo(1890, 4), 1814.4);
+  assert.equal(comIcms(liquidoDoFixo(950, 12), 12), 950);
+  assert.equal(liquidoDoFixo(950, 100), null);
 });

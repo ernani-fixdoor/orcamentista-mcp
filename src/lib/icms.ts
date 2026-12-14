@@ -97,6 +97,12 @@ export function precoLiquido(custo: number | null, peso: number | null, cmv: num
   return arred(((custo * peso) / cmv) * (1 + acrescimo));
 }
 
+/** Líquido (sem ICMS) de um preço fixo que JÁ INCLUI o ICMS: fixo × (1 − alíquota). Inverso de comIcms. */
+export function liquidoDoFixo(fixo: number, aliq: number): number | null {
+  if (!(aliq >= 0 && aliq < 100)) return null;
+  return arred(fixo * (1 - aliq / 100));
+}
+
 export function comIcms(liquido: number | null, aliq: number): number | null {
   if (liquido == null) return null;
   if (!(aliq >= 0 && aliq < 100)) return null;
