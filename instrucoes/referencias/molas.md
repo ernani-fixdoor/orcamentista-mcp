@@ -1,6 +1,6 @@
 # Molas de torção (porta seccional)
 
-Sempre que o pedido envolver **mola** (troca, conjunto de molas, mola quebrada, porta nova que precisa de molas), o preço vem da **calculadora oficial da DOCO** e da regra de preço por kg. **Não use o preço da tabela** para molas.
+Sempre que o pedido envolver **mola** (troca, conjunto de molas, mola quebrada, porta nova que precisa de molas), o cálculo vem da **calculadora de molas do Nexus** (os mesmos resultados da DOCO, sem abrir o site dela) e o preço, da regra por kg. Onde uma regra aprendida citar a calculadora DOCO, use a do Nexus; os critérios de escolha da regra continuam valendo. **Não use o preço da tabela** para molas.
 
 ## Regra de preço
 
@@ -11,32 +11,37 @@ valor por mola COM ICMS = aplicar_icms(valor sem ICMS, cenário do cliente)
 
 Some o valor sem ICMS das molas do conjunto e aplique o ICMS com `aplicar_icms`. Use o cenário do cliente (UF, contribuinte, destinação) e `importado` conforme a origem do produto de mola no Omie.
 
-## Como calcular: ferramenta `calcular_mola`
+## Como calcular
 
-**Modo 1: pelos dados da porta.** O conector abre a calculadora da DOCO, preenche os campos e devolve as opções de mola. A chamada leva de 10 a 20 segundos.
+**Pelos dados da porta: conector Nexus.** Chame `nexus_api_consultar` com o caminho `/api/engenharia/molas?...` (responde em poucos segundos). Exemplo: `/api/engenharia/molas?reb=VL&largura=2200&altura=2800&peso=81&molas=1`.
 
-| Campo da DOCO | Parâmetro | De onde vem | Padrão |
+| Parâmetro | O que é | De onde vem | Padrão |
 |---|---|---|---|
-| W (largura do vão) | `largura_mm` | card, anotações ou anexo | — (obrigatório) |
-| H (altura do vão) | `altura_mm` | card, anotações ou anexo | — (obrigatório) |
-| DW (peso total da porta) | `peso_porta_kg` | anexo ou informado pela pessoa | — (obrigatório: **pergunte se não houver**) |
-| BS (peso do painel inferior) | `peso_painel_inferior_kg` | **omita**: a calculadora calcula o BS padrão sozinha a partir do DW (regra confirmada); o resultado informa o BS usado em `entrada.BS` | padrão da calculadora |
-| Door type | `tipo_porta` | tipo de levantamento | Standard |
-| Nr of Springs | `numero_molas` | pedido ("2 molas", "conjunto") | 2 |
-| Cycles | `ciclos` | pedido do cliente | 25000 |
-| Spring Choice | `acabamento` | Normal, Galvanized ou Shot Blasted | Normal |
-| Cabledrums | `tambor` | tambor de cabo da porta | o da calculadora |
-| Lift / Pitch | `lift_mm` / `pitch` | só para High-Lift ou com inclinação | — |
+| `reb` | SL (Standard), HL (High-Lift), VL (Vertical-Lift) ou LHR (Low headroom) | tipo de levantamento | — (obrigatório) |
+| `largura`, `altura` | vão, em mm, sem ponto de milhar | card, anotações ou anexo | — (obrigatórios) |
+| `peso` | peso total da porta, em kg | anexo ou informado pela pessoa | — (obrigatório: **pergunte se não houver**) |
+| `elevacao` | cota HL, em mm | card ou anexo | — (obrigatório em HL) |
+| `inclinacao` | inclinação do teto, em graus (SL e HL) | card ou anexo | 0 |
+| `molas` | número de molas, de 1 a 4 | pedido; na reposição, teste 1 e depois 2, 3... | 2 |
+| `ciclos` | 12500, 15000, 25000, 35000, 50000 ou 100000 | pedido do cliente | 12500 |
+| `acabamento` | `normal`, `galvanizada` ou `shot-blasted` | pedido | `normal` |
+| `montagem` | `otimizado`, `iguais` ou `dupla` | — | `otimizado` |
+| `enrolador` | modelo, ex.: `M-216-3350` | o que já está na porta, ou a regra aprendida | o primeiro que atende e tem saldo no Omie |
+| `estoque` | `0` aceita enrolador sem saldo | — | só com saldo |
 
-- **Nunca invente o peso da porta.** Se o card não trouxer, use a regra confirmada (altura do vão × largura do vão em m × 11 kg, ou × 13 para painel de 50 mm ou stucco) e diga que o peso foi estimado assim, ou pergunte à pessoa. Só informe o BS se a pessoa passar um valor.
-- A **opção 1** da resposta é a recomendada pela DOCO. Mostre também as alternativas, se houver.
-- Se a resposta trouxer `avisos` (campo não encontrado, valor que não "pegou"), mostre-os e **não use o resultado** sem conferir.
+O peso do painel inferior é estimado pela calculadora e vem em `porta.painel_inferior_kg`; não se informa.
 
-**Modo 2: molas já especificadas.** Quando o card ou a pessoa já informam diâmetro interno, fio e comprimento (ex.: troca de molas com as medidas da mola antiga), envie `molas: [{diametro_interno_mm, fio_mm, comprimento_mm, quantidade}]`. O peso é calculado pela fórmula do aço, que confere com a DOCO; não é preciso abrir a calculadora.
+- **Nunca invente o peso da porta.** Se o card não trouxer, use a regra confirmada (altura do vão × largura do vão em m × 11 kg, ou × 13 para painel de 50 mm ou stucco) e diga que o peso foi estimado assim, ou pergunte à pessoa.
+- As opções vêm da mais leve para a mais pesada. A **opção 1** é a de menor peso: confira se ela cumpre os critérios da regra aprendida de molas (diâmetro, arame, comprimento, voltas) e, se não cumprir, use a próxima que cumpra. Mostre também as alternativas, se houver.
+- Lista vazia: siga o que o aviso sugere (mais molas, outro enrolador, `estoque=0`).
+- Se a resposta trouxer `avisos`, mostre-os.
+- **Reserva:** se o conector Nexus não estiver disponível ou der erro, use `calcular_mola` com os dados da porta, que abre o site da DOCO (10 a 20 segundos, erro 429 em chamadas seguidas e falha em High-Lift), e avise que o cálculo saiu por lá. O tambor é o início do código (`110090` = M-216-3350, `110100` = M-280-5500) e `ciclos` tem de ir preenchido (sem ele, vale 25000). Se a resposta trouxer `avisos`, não use o resultado sem conferir.
+
+**Molas já especificadas: `calcular_mola`.** Quando o card ou a pessoa já informam diâmetro interno, fio e comprimento (ex.: troca de molas com as medidas da mola antiga), envie a `calcular_mola` o campo `molas: [{diametro_interno_mm, fio_mm, comprimento_mm, quantidade}]`. O peso é calculado pela fórmula do aço, que confere com a DOCO; não é preciso calcular a porta.
 
 ## Como mostrar
 
-Mostre os dados usados na calculadora e depois as molas:
+Mostre os dados usados no cálculo (com o enrolador) e depois as molas:
 
 | Mola | DI (mm) | Fio (mm) | Comprimento (mm) | Voltas | Ciclos | Peso (kg) | Sem ICMS | Com ICMS |
 |---|---|---|---|---|---|---|---|---|
@@ -44,15 +49,15 @@ Mostre os dados usados na calculadora e depois as molas:
 | 2 | 152,4 | 9,0 | 1.117 | 11,99 | 35 mil | 31,43 | R$ 4.243,05 | … |
 | **Total** | | | | | | **62,86** | **R$ 8.486,10** | **…** |
 
-Fonte: calculadora DOCO (doco-international.com/en/support/spring_calculator) + R$ 135/kg.
+Fonte: calculadora de molas do Nexus + R$ 135/kg.
 
 ## PDF de cálculo (anexar no RD e no Omie)
 
-Sempre que houver cálculo de mola, o PDF de cálculo da DOCO (o do botão **Print** da calculadora) vai anexado ao **card do RD** e ao **pedido do Omie**.
+Sempre que houver cálculo de mola, o PDF do cálculo vai anexado ao **card do RD** e ao **pedido do Omie**.
 
-- `calcular_mola` (modo calculadora) devolve `pdf_calculo_url` em cada opção. Passe `referencia` (ex.: `A.L. BRAZ - pedido 5712`) para sair escrito no PDF. Use a URL da **opção escolhida**. Em modo Booster ou nas molas informadas à mão, não vem URL: avise e peça o print à pessoa.
-- A URL é pública (GET, sem login) e só renderiza os parâmetros do cálculo, então ela vale mesmo depois de a calculadora fechar.
-- No RD: `rd_anexar_arquivo` com `deal_id`, a URL e `nome_arquivo` = `Calculo da mola - Pedido 5712 (DOCO).pdf`.
+- Cada opção do Nexus traz `pdf_url`. Use a da **opção escolhida**. O link não pede login e não vence. Nas molas informadas à mão não há PDF: avise.
+- Se o cálculo saiu pela reserva (`calcular_mola`), o link é `pdf_calculo_url`; passe `referencia` (ex.: `CLIENTE - pedido 5712`) para sair escrito no PDF.
+- No RD: `rd_anexar_arquivo` com `deal_id`, a URL e `nome_arquivo` = `Calculo da mola - Pedido 5712.pdf`.
 - No Omie: `omie_anexar_arquivo` com `empresa: "fixdoor"`, `id` = `codigo_pedido` (o código interno longo, não o número 5712), a mesma URL e o mesmo `nome_arquivo`.
 - Faça isso depois de criar o pedido (o `id` só existe então). Se o `omie_anexar_arquivo` falhar (ex.: faltam as chaves do Omie no conector), diga o erro e peça que a pessoa anexe o PDF no pedido, passando o link do arquivo que já está no card.
 
