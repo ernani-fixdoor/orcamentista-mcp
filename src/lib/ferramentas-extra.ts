@@ -10,8 +10,8 @@ export function registrarExtras(server: any, seguro: Seguro) {
     { ncms: z.array(z.string()).min(1).max(200) },
     seguro(({ ncms }: any) => consultarTipi(ncms)));
 
-  server.tool("calcular_mola", `Molas de torção (porta seccional). Dois modos:
-(1) Pelos dados da porta: roda a calculadora oficial da DOCO e devolve as opções de mola (diâmetro interno, fio, comprimento, voltas, peso, ciclos) — a opção 1 é a recomendada.
+  server.tool("calcular_mola", `Molas de torção (porta seccional). Para calcular pelos dados da porta, o padrão é a calculadora do Nexus (nexus_api_consultar, /api/engenharia/molas): use o modo 1 daqui só se ela não estiver disponível. Dois modos:
+(1) Pelos dados da porta (reserva): roda a calculadora oficial da DOCO e devolve as opções de mola (diâmetro interno, fio, comprimento, voltas, peso, ciclos) — a opção 1 é a recomendada.
 (2) Pelas molas já especificadas (diâmetro interno, fio, comprimento): calcula o peso pela fórmula do aço (confere com a DOCO).
 Em ambos, o preço é R$ ${PRECO_KG_MOLA}/kg = valor SEM ICMS por mola; aplique o ICMS depois com aplicar_icms. Leva ~10–20 s no modo 1.
 No modo 1, cada opção traz pdf_calculo_url: o PDF de cálculo da DOCO (botão Print), pronto para anexar ao card (rd_anexar_arquivo) e ao pedido (omie_anexar_arquivo). Informe "referencia" (ex.: 'CLIENTE - pedido 5712') para sair escrito no PDF. Não vem em modo Booster.`,

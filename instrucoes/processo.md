@@ -29,7 +29,7 @@ O princípio é: **você prepara e sugere, a pessoa decide.** Nada é gravado no
 | tópico `omie-maxdock` | Antes de montar ou criar a OS na MaxDock |
 | tópico `textos-padrao` | Ao montar as observações do orçamento (FixDoor ou MaxDock) |
 | tópico `valor-do-card` | Na prévia e depois de criar ou revisar o orçamento: valor do card (produtos do RD por categoria) |
-| tópico `molas` | Sempre que o pedido tiver **mola**: cálculo pela calculadora DOCO (`calcular_mola`) e preço de R$ 135/kg sem ICMS |
+| tópico `molas` | Sempre que o pedido tiver **mola**: cálculo pela calculadora do Nexus (`nexus_api_consultar`) e preço de R$ 135/kg sem ICMS |
 | tópico `ipi` | Em todo orçamento FixDoor: conferir o IPI de cada item com a TIPI (`consultar_tipi`), na prévia e depois de criar |
 | tópico `icms` | Se precisar explicar ou conferir o ICMS (o cálculo é feito pelo conector) |
 
@@ -91,7 +91,7 @@ Regras de mão de obra (campo do card):
   Total = diária × dias + km + almoço + jantar + hospedagem. Sem pernoite, tire a hospedagem. Se a pessoa disser que a planilha mudou, use os valores dela. Mostre a conta na prévia.
 - Mão de obra de **terceiro** continua sendo cotação externa: você não cota. Se a cotação não estiver no card, diga claramente: "precisa cotar o terceiro". Peça o valor à pessoa ou deixe pendente, conforme a seção "Pendências".
 
-**Molas:** se o pedido tiver mola, siga tópico `molas`. O cálculo é feito pela calculadora DOCO (`calcular_mola`) e o preço é peso × R$ 135 sem ICMS, com o ICMS aplicado depois. Não use a tabela de preços para molas. Se faltar o peso da porta, pergunte.
+**Molas:** se o pedido tiver mola, siga tópico `molas`. O cálculo é feito pela calculadora do Nexus (`nexus_api_consultar`, `/api/engenharia/molas`; `calcular_mola` é a reserva) e o preço é peso × R$ 135 sem ICMS, com o ICMS aplicado depois. Não use a tabela de preços para molas. Se faltar o peso da porta, pergunte.
 
 Monte a lista de itens:
 - Use `tabela_buscar_itens` para achar cada item pelo nome ou código e mostre as opções quando houver dúvida (nacional x importado, medidas, kit).
@@ -161,7 +161,7 @@ Se faltar cotação de frete, de mão de obra (MaxDock ou terceiro) ou de locaç
    - MaxDock: `servicos/osdocs:ObterOS`. Antes, rode `omie_descrever_operacao` para ver os campos.
    - Depois chame `rd_anexar_arquivo` com o link e `nome_arquivo` legível, por exemplo `Proposta 5701 - FixDoor.pdf` ou `OS 1923 - MaxDock.pdf`.
    - Se anexar falhar, porque o RD v2 não está autorizado ou o link expirou, gere o link de novo, tente mais uma vez e avise se não der. A falha no anexo não impede mover o card.
-   - **Se houve cálculo de mola**, anexe também o PDF de cálculo da DOCO (`pdf_calculo_url` da opção escolhida em `calcular_mola`), conforme tópico `molas`: no card com `rd_anexar_arquivo` (`Calculo da mola - Pedido 5712 (DOCO).pdf`) e no pedido do Omie com `omie_anexar_arquivo`.
+   - **Se houve cálculo de mola**, anexe também o PDF do cálculo (`pdf_url` da opção escolhida no Nexus), conforme tópico `molas`: no card com `rd_anexar_arquivo` (`Calculo da mola - Pedido 5712.pdf`) e no pedido do Omie com `omie_anexar_arquivo`.
 6. Mova o card para a etapa **APROVAÇÃO** (id `69408c3c404dbe001655f7dd`) com `rd_mover_negocio`. Mova **sempre**, mesmo que o Ernani seja quem está pedindo.
    Em seguida troque o **responsável do card** com `rd_alterar_responsavel`, conforme a região do cliente: Sul (PR, SC, RS) = Renata (`689653b559aead001fe6afd9`); Nordeste = Ana Julia Goudel (`6997091a3b0ff9001dee2981`); Sudeste, Centro-Oeste e Norte = Yasmin Pinheiro (`6893ae1fb5e2a3001b344012`). Os ids saem de `rd_consulta_api` com caminho `users`.
 7. `orcamento_registrar` com `status: "em_aprovacao"`.
