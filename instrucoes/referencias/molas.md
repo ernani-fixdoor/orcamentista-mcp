@@ -18,7 +18,7 @@ Some o valor sem ICMS das molas do conjunto e aplique o ICMS com `aplicar_icms`.
 | Parâmetro | O que é | De onde vem | Padrão |
 |---|---|---|---|
 | `reb` | SL (Standard), HL (High-Lift), VL (Vertical-Lift) ou LHR (Low headroom) | tipo de levantamento | — (obrigatório) |
-| `largura`, `altura` | vão, em mm | card, anotações ou anexo | — (obrigatórios) |
+| `largura`, `altura` | vão, em mm, sem ponto de milhar | card, anotações ou anexo | — (obrigatórios) |
 | `peso` | peso total da porta, em kg | anexo ou informado pela pessoa | — (obrigatório: **pergunte se não houver**) |
 | `elevacao` | cota HL, em mm | card ou anexo | — (obrigatório em HL) |
 | `inclinacao` | inclinação do teto, em graus (SL e HL) | card ou anexo | 0 |
